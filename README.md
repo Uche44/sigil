@@ -224,8 +224,16 @@ wallet list and the on-chain registry checks its admin account.
 
 `EXPIRED` is covered by the API tests rather than the live walkthrough: the
 program refuses to create a batch that is already past its expiry, which is
-deliberate. To see it live, create a batch expiring today and scan it after
-midnight UTC.
+deliberate. To see it live, either create a batch expiring today and scan it
+after midnight UTC, or enable the demo path below.
+
+For a faster demo, set `SIGIL_DEMO_ALLOW_PAST_EXPIRY=1` and restart the API.
+The wizard then accepts a past expiry date. The API still cannot commit a past
+timestamp on-chain, so it commits a short-lived expiry instead
+(`SIGIL_DEMO_EXPIRY_SECONDS`, default 120). Create the batch, wait for that
+window to pass, then scan a label: the batch is genuinely expired on-chain and
+shows `EXPIRED`. The UI shows the requested date and the actual on-chain expiry
+so the substitution is not hidden.
 
 If the devnet faucet rate-limits the deployer, fund it at
 https://faucet.solana.com or use the localnet flow above.

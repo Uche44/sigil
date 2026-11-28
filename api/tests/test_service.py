@@ -363,6 +363,45 @@ def test_prepare_rejects_missing_expiry_and_bad_units(ctx):
     assert "not_a_field" in exc.value.errors
 
 
+def test_demo_mode_accepts_a_past_expiry(ctx):
+    details = medicine_payload()["details"] | {
+        "manufacture_date": "2019-01-01",
+        "expiry_date": "2020-01-01",
+    }
+    payload = {
+        "details": details,
+        "manufactured_at": "2019-01-01",
+        "expires_at": "2020-01-01",
+    }
+
+    # The default configuration still refuses it.
+    with pytest.raises(ValidationError) as exc:
+        prepare(ctx, **payload)
+    assert exc.value.errors["expires_at"] == "must be in the future"
+
+    settings = replace(
+        ctx["settings"], demo_allow_past_expiry=True, demo_expiry_seconds=60
+    )
+    prepared = prepare_batch(
+        ctx["conn"], settings, ctx["packs"]["medicine"], ctx["issuer"], medicine_payload(**payload)
+    )
+    assert prepared["expires_at"] > now()
+    assert prepared["demo"] is not None
+    assert prepared["demo"]["requested_expires_on"] == "2020-01-01"
+    assert prepared["demo"]["expires_in_seconds"] > 0
+
+    # The manufacture date rule still applies in demo mode.
+    with pytest.raises(ValidationError) as exc:
+        prepare_batch(
+            ctx["conn"],
+            settings,
+            ctx["packs"]["medicine"],
+            ctx["issuer"],
+            medicine_payload(**{**payload, "manufactured_at": "2021-01-01"}),
+        )
+    assert exc.value.errors["expires_at"] == "must be after the manufacture date"
+
+
 @pytest.mark.asyncio
 async def test_every_serial_can_be_verified(ctx):
     prepared = prepare(ctx, units=7)

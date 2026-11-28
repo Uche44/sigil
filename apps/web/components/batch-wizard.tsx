@@ -35,6 +35,7 @@ export function BatchWizard({ token, industries, canCreate, onCreated }: Props) 
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState<Batch | null>(null);
+  const [demo, setDemo] = useState<Prepared["demo"]>(null);
   const [downloading, setDownloading] = useState(false);
 
   const industry =
@@ -147,6 +148,7 @@ export function BatchWizard({ token, industries, canCreate, onCreated }: Props) 
     setSigning(true);
     setError(null);
     setFieldErrors({});
+    setDemo(null);
     try {
       const prepared = await api<Prepared>("/api/v1/batches/prepare", {
         token,
@@ -182,6 +184,7 @@ export function BatchWizard({ token, industries, canCreate, onCreated }: Props) 
         `/api/v1/batches/${prepared.batch_id}/confirm`,
         { token, body: { tx_signature: signature } }
       );
+      setDemo(prepared.demo ?? null);
       setConfirmed(batch);
       setStep(4);
       localStorage.removeItem(DRAFT_KEY);
@@ -252,6 +255,17 @@ export function BatchWizard({ token, industries, canCreate, onCreated }: Props) 
           </p>
         </div>
 
+        {demo && (
+          <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <p className="font-semibold">Demo expired batch</p>
+            <p className="mt-1">{demo.notice}</p>
+            <p className="mt-1">
+              Requested expiry {demo.requested_expires_on ?? "past date"} · on-chain
+              expiry {new Date(demo.expires_at * 1000).toLocaleString()}
+            </p>
+          </div>
+        )}
+
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button className="btn-primary" onClick={downloadPdf} disabled={downloading}>
             {downloading ? "Preparing…" : "Download label sheet (PDF)"}
@@ -273,6 +287,7 @@ export function BatchWizard({ token, industries, canCreate, onCreated }: Props) 
             className="btn-secondary"
             onClick={() => {
               setConfirmed(null);
+              setDemo(null);
               setStep(0);
               setDetails({});
               setUnits("10");

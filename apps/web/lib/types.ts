@@ -88,6 +88,13 @@ export type Prepared = {
   authority: string;
   program_id: string;
   registry_pda: string;
+  demo?: {
+    requested_expires_at: number;
+    requested_expires_on: string | null;
+    expires_at: number;
+    expires_in_seconds: number;
+    notice: string;
+  } | null;
 };
 
 export type Proof = {

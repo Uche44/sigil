@@ -195,11 +195,15 @@ def prepare_batch(
     if pack.expiry_required and expiry_date is None and "expires_at" not in errors:
         errors["expires_at"] = f"{pack.name} batches need an expiry date"
 
+    demo_expiry = False
     if expiry_date:
-        if _day_end(expiry_date.isoformat()) <= now():
-            errors["expires_at"] = "must be in the future"
-        elif manufactured_date and expiry_date <= manufactured_date:
+        if manufactured_date and expiry_date <= manufactured_date:
             errors["expires_at"] = "must be after the manufacture date"
+        elif _day_end(expiry_date.isoformat()) <= now():
+            if settings.demo_allow_past_expiry:
+                demo_expiry = True
+            else:
+                errors["expires_at"] = "must be in the future"
 
     if errors:
         raise ValidationError(errors)
@@ -230,7 +234,14 @@ def prepare_batch(
     tree = MerkleTree.from_serials(bytes(Pubkey.from_string(batch_pda)), serials)
     details_commitment = details_hash(details).hex()
     manufactured_at = _day_start(manufactured_date.isoformat())
-    expires_at = _day_end(expiry_date.isoformat()) if expiry_date else 0
+    requested_expires_at = _day_end(expiry_date.isoformat()) if expiry_date else 0
+    if demo_expiry:
+        # The program will not accept an expiry that is already past. Commit a
+        # short-lived expiry instead, so the batch becomes genuinely expired
+        # shortly after the transaction lands.
+        expires_at = max(now() + settings.demo_expiry_seconds, manufactured_at + 1)
+    else:
+        expires_at = requested_expires_at
 
     public_code = new_public_code(conn)
     details_json = json.dumps(
@@ -281,6 +292,20 @@ def prepare_batch(
         "units": units,
         "manufactured_at": manufactured_at,
         "expires_at": expires_at,
+        "demo": (
+            {
+                "requested_expires_at": requested_expires_at,
+                "requested_expires_on": _iso(requested_expires_at),
+                "expires_at": expires_at,
+                "expires_in_seconds": max(0, expires_at - now()),
+                "notice": (
+                    "Demo mode: this batch becomes expired shortly after creation. "
+                    "Scan it after the on-chain expiry time to see EXPIRED."
+                ),
+            }
+            if demo_expiry
+            else None
+        ),
         "issuer_pda": issuer_pda,
         "batch_pda": batch_pda,
         "authority": authority,

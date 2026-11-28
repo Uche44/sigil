@@ -17,6 +17,13 @@ def _int(name: str, default: int) -> int:
         return default
 
 
+def _bool(name: str, default: bool = False) -> bool:
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
 @dataclass(frozen=True)
 class Settings:
     rpc_url: str = "https://api.devnet.solana.com"
@@ -35,6 +42,10 @@ class Settings:
     chain_cache_seconds: int = 20
     scan_retention_days: int = 90
     max_units: int = 100_000
+    # Demo only: accept a past expiry date and commit a short-lived on-chain
+    # expiry so the batch becomes genuinely expired shortly after creation.
+    demo_allow_past_expiry: bool = False
+    demo_expiry_seconds: int = 120
     # Scan-hint thresholds
     travel_window_seconds: int = 60 * 60
     many_places_regions: int = 3
@@ -78,4 +89,8 @@ class Settings:
                 "SIGIL_SCAN_RETENTION_DAYS", cls.scan_retention_days
             ),
             max_units=_int("SIGIL_MAX_UNITS", cls.max_units),
+            demo_allow_past_expiry=_bool("SIGIL_DEMO_ALLOW_PAST_EXPIRY"),
+            demo_expiry_seconds=max(
+                5, _int("SIGIL_DEMO_EXPIRY_SECONDS", cls.demo_expiry_seconds)
+            ),
         )
